@@ -3,32 +3,35 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Ultimate Web IDE: 30+ Languages</title>
+    <title>Ultimate IDE 3.0: Syntax Highlight & Errors</title>
     
-    <!-- Иконки FontAwesome -->
+    <!-- Иконки -->
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
     <!-- Python Engine -->
     <script src="https://cdn.jsdelivr.net/pyodide/v0.23.4/full/pyodide.js"></script>
 
     <style>
-        /* --- ЦВЕТОВЫЕ ПЕРЕМЕННЫЕ (СВЕТЛАЯ ТЕМА ПО УМОЛЧАНИЮ) --- */
         :root {
             --bg-sidebar: #f3f3f3;
             --bg-main: #ffffff;
             --bg-editor: #ffffff;
             --bg-console: #1e1e1e;
             --bg-toolbar: #fafafa;
-            --text-main: #333333;
-            --text-muted: #666666;
+            --text-main: #333;
+            --text-muted: #666;
             --border: #e0e0e0;
             --accent: #007acc;
             --accent-hover: #005f9e;
-            --item-hover: #e8e8e8;
-            --item-active: #ffffff;
-            --console-text: #00ff00;
+            --error: #d32f2f;
+            --success: #2e7d32;
+            
+            /* Syntax Highlight Colors (Light) */
+            --code-keyword: #0000ff;
+            --code-string: #a31515;
+            --code-number: #098658;
+            --code-comment: #008000;
         }
 
-        /* --- ТЕМНАЯ ТЕМА --- */
         body.dark-mode {
             --bg-sidebar: #252526;
             --bg-main: #1e1e1e;
@@ -39,207 +42,140 @@
             --text-muted: #aaaaaa;
             --border: #444444;
             --accent: #3794ff;
-            --accent-hover: #1e70bf;
-            --item-hover: #37373d;
-            --item-active: #1e1e1e;
-            --console-text: #56f569;
+
+            /* Syntax Highlight Colors (Dark) */
+            --code-keyword: #569cd6;
+            --code-string: #ce9178;
+            --code-number: #b5cea8;
+            --code-comment: #6a9955;
         }
 
         body {
-            margin: 0;
-            padding: 0;
-            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
-            height: 100vh;
-            display: flex;
-            overflow: hidden;
-            background: var(--bg-main);
-            color: var(--text-main);
-            transition: background 0.3s, color 0.3s;
+            margin: 0; padding: 0; font-family: 'Segoe UI', sans-serif;
+            height: 100vh; display: flex; overflow: hidden;
+            background: var(--bg-main); color: var(--text-main); transition: 0.3s;
         }
 
-        /* --- САЙДБАР --- */
+        /* SIDEBAR */
         #sidebar {
-            width: 260px;
-            background: var(--bg-sidebar);
-            border-right: 1px solid var(--border);
-            display: flex;
-            flex-direction: column;
-            flex-shrink: 0;
-            transition: margin-left 0.3s ease, background 0.3s;
-            z-index: 100;
+            width: 260px; background: var(--bg-sidebar); border-right: 1px solid var(--border);
+            display: flex; flex-direction: column; transition: margin-left 0.3s; z-index: 100;
         }
-
         #sidebar.closed { margin-left: -260px; }
 
-        .sidebar-header {
-            padding: 15px;
-            font-weight: bold;
-            color: var(--text-muted);
-            font-size: 12px;
-            letter-spacing: 1px;
-            text-transform: uppercase;
-            border-bottom: 1px solid var(--border);
-            display: flex; justify-content: space-between; align-items: center;
-        }
-
-        /* Список языков */
-        .lang-list {
-            list-style: none;
-            padding: 0;
-            margin: 0;
-            flex: 1;
-            overflow-y: auto;
-        }
-        /* Стили скроллбара */
-        .lang-list::-webkit-scrollbar { width: 6px; }
-        .lang-list::-webkit-scrollbar-track { background: transparent; }
+        .lang-list { flex: 1; overflow-y: auto; list-style: none; padding: 0; margin: 0; }
+        .lang-list::-webkit-scrollbar { width: 6px; background: transparent; }
         .lang-list::-webkit-scrollbar-thumb { background: #888; border-radius: 3px; }
 
         .lang-item {
-            padding: 8px 15px;
-            cursor: pointer;
-            display: flex;
-            align-items: center;
-            gap: 10px;
-            font-size: 13px;
-            color: var(--text-main);
-            border-left: 3px solid transparent;
-            transition: 0.2s;
+            padding: 9px 15px; cursor: pointer; display: flex; align-items: center; gap: 12px; font-size: 13px;
+            color: var(--text-main); border-left: 3px solid transparent; transition: 0.2s;
+        }
+        .lang-item:hover { background: rgba(128,128,128,0.1); }
+        .lang-item.active { background: rgba(128,128,128,0.1); border-left-color: var(--accent); color: var(--accent); font-weight: 600; }
+        .lang-icon { width: 18px; text-align: center; }
+
+        /* MAIN */
+        #main { flex: 1; display: flex; flex-direction: column; position: relative; }
+        
+        #toggle-sidebar {
+            position: absolute; left: 0; top: 60px; width: 20px; height: 30px;
+            background: var(--bg-sidebar); border: 1px solid var(--border); border-left: none;
+            display: flex; align-items: center; justify-content: center; cursor: pointer; z-index: 90;
         }
 
-        .lang-item:hover { background: var(--item-hover); }
-        .lang-item.active { 
-            background: var(--item-active); 
-            border-left-color: var(--accent);
-            color: var(--accent);
-            font-weight: 600;
+        .toolbar {
+            height: 50px; background: var(--bg-toolbar); border-bottom: 1px solid var(--border);
+            display: flex; align-items: center; justify-content: space-between; padding: 0 20px;
         }
+        .toolbar-actions { display: flex; gap: 8px; }
 
-        .lang-icon { width: 20px; text-align: center; }
-
-        /* Footer */
-        .sidebar-footer {
-            padding: 15px;
-            border-top: 1px solid var(--border);
-            display: flex; flex-direction: column; gap: 8px;
-        }
-
-        /* Buttons */
         button {
-            padding: 8px 12px;
-            border: 1px solid var(--border);
-            border-radius: 6px;
-            background: var(--bg-main);
-            color: var(--text-main);
-            cursor: pointer;
-            font-size: 13px;
-            display: flex; align-items: center; justify-content: center; gap: 8px;
-            transition: 0.2s;
+            padding: 7px 12px; border: 1px solid var(--border); border-radius: 5px;
+            background: var(--bg-main); color: var(--text-main); cursor: pointer; font-size: 13px;
+            display: flex; align-items: center; gap: 6px;
         }
         button:hover { border-color: var(--accent); color: var(--accent); }
-
-        .btn-primary { background: var(--accent); color: white; border: none; font-weight: bold; }
+        .btn-primary { background: var(--accent); color: white; border: none; }
         .btn-primary:hover { background: var(--accent-hover); color: white; }
+        .btn-error { color: #e6a23c; border-color: #e6a23c; }
+        .btn-error:hover { background: #fff7e6; }
 
-        /* --- MAIN CONTENT --- */
-        #main {
-            flex: 1; display: flex; flex-direction: column; position: relative;
+        /* EDITOR AREA WITH HIGHLIGHTING */
+        .workspace { flex: 1; display: flex; position: relative; }
+        .editor-wrapper { flex: 1; position: relative; background: var(--bg-editor); overflow: hidden; }
+
+        /* Overlay technique for Highlighting */
+        .editor-overlay, .editor-textarea {
+            position: absolute; top: 0; left: 0; width: 100%; height: 100%;
+            padding: 20px; box-sizing: border-box;
+            font-family: 'Consolas', 'Monaco', monospace;
+            font-size: 14px; line-height: 1.5;
+            border: none; margin: 0; white-space: pre-wrap; word-wrap: break-word;
         }
 
-        /* Toggle Sidebar Btn */
-        #toggle-sidebar {
-            position: absolute; left: 0; top: 50px;
-            width: 20px; height: 30px;
-            background: var(--bg-sidebar);
-            border: 1px solid var(--border); border-left: none;
-            border-radius: 0 5px 5px 0;
-            display: flex; align-items: center; justify-content: center;
-            cursor: pointer; z-index: 90; color: var(--text-muted);
+        .editor-overlay {
+            z-index: 1; pointer-events: none; color: var(--text-main);
+            overflow: hidden; /* Syncs with textarea scroll */
         }
 
-        /* TOOLBAR */
-        .toolbar {
-            height: 50px;
-            background: var(--bg-toolbar);
-            border-bottom: 1px solid var(--border);
-            display: flex; align-items: center; justify-content: space-between;
-            padding: 0 20px;
-            transition: background 0.3s;
+        .editor-textarea {
+            z-index: 2; background: transparent; color: transparent; caret-color: var(--text-main);
+            outline: none; resize: none; overflow-y: auto;
         }
 
-        .file-info { display: flex; align-items: center; gap: 10px; font-weight: 600; font-size: 14px; }
-        
-        .toolbar-actions { display: flex; gap: 10px; align-items: center; }
+        /* Syntax Colors */
+        .hl-keyword { color: var(--code-keyword); font-weight: bold; }
+        .hl-string { color: var(--code-string); }
+        .hl-number { color: var(--code-number); }
+        .hl-comment { color: var(--code-comment); font-style: italic; }
 
-        /* WORKSPACE */
-        .workspace { flex: 1; display: flex; }
-        .editor-container { flex: 1; display: flex; flex-direction: column; background: var(--bg-editor); }
-        .preview-container { 
-            flex: 1; 
-            display: flex; flex-direction: column; 
-            border-left: 1px solid var(--border); 
-            background: #fafafa;
-        }
-
-        textarea {
-            flex: 1;
-            padding: 20px;
-            border: none; resize: none; outline: none;
-            background: var(--bg-editor);
-            color: var(--text-main);
-            font-family: 'Consolas', monospace;
-            font-size: 15px; line-height: 1.6;
-        }
-
+        /* PREVIEW */
+        .preview-container { flex: 1; display: flex; flex-direction: column; border-left: 1px solid var(--border); background: #fafafa; }
         iframe { flex: 1; border: none; background: white; }
-        
-        #console {
-            flex: 1;
-            background: var(--bg-console);
-            color: var(--console-text);
-            font-family: 'Consolas', monospace;
-            padding: 15px;
-            overflow-y: auto;
-            display: none;
-            white-space: pre-wrap;
-            font-size: 14px;
-        }
+        #console { flex: 1; background: var(--bg-console); color: var(--console-text); padding: 15px; display: none; overflow-y: auto; font-family: 'Consolas', monospace; white-space: pre-wrap; }
 
-        /* MODAL & INPUTS */
+        /* ERROR PANEL (NEW) */
+        #error-panel {
+            position: absolute; bottom: 0; left: 0; width: 100%; height: 160px;
+            background: var(--bg-main); border-top: 2px solid var(--border);
+            z-index: 150; display: none; flex-direction: column;
+            box-shadow: 0 -5px 20px rgba(0,0,0,0.1);
+        }
+        .error-header {
+            padding: 8px 15px; background: var(--bg-toolbar); border-bottom: 1px solid var(--border);
+            display: flex; justify-content: space-between; font-size: 12px; font-weight: bold;
+        }
+        .error-logs { flex: 1; padding: 15px; overflow-y: auto; font-size: 13px; font-family: 'Consolas', monospace; }
+        
+        .log-item { margin-bottom: 5px; display: flex; align-items: center; gap: 10px; }
+        .sq-error { color: var(--error); }
+        .sq-success { color: var(--success); }
+        .sq-warn { color: #f57f17; }
+
+        /* Modal */
         input[type="file"] { display: none; }
-        #modal {
-            display: none; position: fixed; top:0; left:0; width:100%; height:100%;
-            background: rgba(0,0,0,0.5); z-index: 200;
-            justify-content: center; align-items: center;
-            backdrop-filter: blur(3px);
-        }
-        .modal-box {
-            background: var(--bg-main); color: var(--text-main);
-            padding: 30px; border-radius: 10px; width: 320px; text-align: center;
-            box-shadow: 0 15px 40px rgba(0,0,0,0.3);
-        }
+        #modal { display: none; position: fixed; top:0; left:0; width:100%; height:100%; background: rgba(0,0,0,0.5); z-index: 200; justify-content: center; align-items: center; }
+        .modal-box { background: var(--bg-main); padding: 25px; border-radius: 8px; width: 300px; text-align: center; box-shadow: 0 10px 30px rgba(0,0,0,0.3); }
+
     </style>
 </head>
 <body>
 
     <!-- SIDEBAR -->
     <div id="sidebar">
-        <div class="sidebar-header">
-            <span>Explorer</span>
-            <i class="fa-solid fa-layer-group"></i>
+        <div class="sidebar-header" style="padding:15px; border-bottom:1px solid var(--border); font-weight:bold; color:#666;">
+            Языки (45+)
         </div>
-
         <ul class="lang-list" id="lang-list-ul">
-            <!-- Список генерируется JS -->
+            <!-- Generated via JS -->
         </ul>
-
-        <div class="sidebar-footer">
-            <button onclick="document.getElementById('import-file').click()">
+        <div style="padding:15px; border-top:1px solid var(--border);">
+            <button onclick="document.getElementById('file-input').click()" style="width:100%; margin-bottom:10px;">
                 <i class="fa-solid fa-folder-open"></i> Открыть
             </button>
-            <input type="file" id="import-file" onchange="importFile(this)">
-            
-            <button onclick="downloadFile()">
+            <input type="file" id="file-input" onchange="importFile(this)">
+            <button onclick="downloadFile()" style="width:100%">
                 <i class="fa-solid fa-download"></i> Скачать
             </button>
         </div>
@@ -250,36 +186,44 @@
         <div id="toggle-sidebar" onclick="toggleSidebar()"><i class="fa-solid fa-chevron-left"></i></div>
 
         <div class="toolbar">
-            <div class="file-info">
+            <div style="display:flex; align-items:center; gap:10px;">
                 <i id="current-icon" class="fa-brands fa-html5" style="color: #e34c26;"></i>
-                <span id="current-filename">index.html</span>
+                <strong id="current-file">index.html</strong>
             </div>
-
             <div class="toolbar-actions">
-                <!-- КНОПКА ТЕМЫ -->
-                <button onclick="toggleTheme()" title="Сменить тему">
-                    <i id="theme-icon" class="fa-solid fa-moon"></i>
-                </button>
+                <button onclick="toggleTheme()" title="Тема"><i id="theme-icon" class="fa-solid fa-moon"></i></button>
                 
-                <!-- КНОПКА ВИД -->
-                <button onclick="toggleView()">
-                    <i class="fa-solid fa-eye"></i> Вид
+                <!-- КНОПКА ПРОВЕРКИ ОШИБОК -->
+                <button class="btn-error" onclick="toggleErrorPanel()">
+                    <i class="fa-solid fa-bug"></i> Проверка Ошибок
                 </button>
 
-                <!-- КНОПКА START -->
-                <button class="btn-primary" onclick="runCode()">
-                    <i class="fa-solid fa-play"></i> Start
-                </button>
+                <button onclick="toggleView()"><i class="fa-solid fa-eye"></i> Вид</button>
+                <button class="btn-primary" onclick="runCode()"><i class="fa-solid fa-play"></i> Start</button>
             </div>
         </div>
 
         <div class="workspace">
-            <div class="editor-container">
-                <textarea id="editor" spellcheck="false"></textarea>
+            <!-- Editor with Highlight Overlay -->
+            <div class="editor-wrapper">
+                <div id="editor-overlay" class="editor-overlay"></div>
+                <textarea id="editor" class="editor-textarea" spellcheck="false" oninput="updateHighlight()" onscroll="syncScroll()"></textarea>
             </div>
+
             <div class="preview-container" id="preview-pane">
                 <iframe id="web-frame"></iframe>
                 <div id="console"></div>
+            </div>
+
+            <!-- PANEL ERROR (Снизу) -->
+            <div id="error-panel">
+                <div class="error-header">
+                    <span><i class="fa-solid fa-list-check"></i> Отчет об ошибках</span>
+                    <i class="fa-solid fa-xmark" style="cursor:pointer" onclick="toggleErrorPanel()"></i>
+                </div>
+                <div class="error-logs" id="error-logs">
+                    <div style="color:#888; text-align:center; margin-top:10px;">Нажмите "Start" или "Проверка" для анализа...</div>
+                </div>
             </div>
         </div>
     </div>
@@ -287,267 +231,280 @@
     <!-- MODAL -->
     <div id="modal">
         <div class="modal-box">
-            <i class="fa-solid fa-file-import fa-3x" style="color: var(--accent); margin-bottom: 15px;"></i>
-            <h3>Файл получен!</h3>
-            <div id="modal-text" style="margin: 15px 0; font-size: 14px;"></div>
-            <button class="btn-primary" style="width:100%" onclick="closeModal()">Загрузить</button>
+            <i class="fa-solid fa-file-circle-check fa-3x" style="color:var(--accent); margin-bottom:15px;"></i>
+            <h3>Файл перехвачен</h3>
+            <div id="modal-text" style="margin:15px 0;"></div>
+            <button class="btn-primary" style="width:100%" onclick="closeModal()">Открыть</button>
         </div>
     </div>
 
     <script>
-        // --- СПИСОК ЯЗЫКОВ (30+) ---
+        // --- LANGUAGES LIST (45+) ---
         const languages = [
             // Web
-            { id: 'html', name: 'HTML 5', ext: 'index.html', icon: 'fa-brands fa-html5', color: '#e34c26', type: 'web', code: "<h1>Hello World</h1>\n<p>Web Page</p>" },
-            { id: 'css', name: 'CSS 3', ext: 'style.css', icon: 'fa-brands fa-css3-alt', color: '#264de4', type: 'web', code: "body { background: #f0f0f0; }" },
-            { id: 'js', name: 'JavaScript', ext: 'script.js', icon: 'fa-brands fa-js', color: '#f7df1e', type: 'console', code: "console.log('JS Running...');" },
-            { id: 'ts', name: 'TypeScript', ext: 'main.ts', icon: 'fa-solid fa-code', color: '#007acc', type: 'console', code: "console.log('Hello TypeScript');" },
-            { id: 'php', name: 'PHP', ext: 'index.php', icon: 'fa-brands fa-php', color: '#777bb4', type: 'console', code: "<?php echo 'Hello PHP'; ?>" },
+            { id: 'html', name: 'HTML 5', ext: 'index.html', icon: 'fa-brands fa-html5', color: '#e34c26', type: 'web', code: "<h1>Привет!</h1>\n<!-- Напиши код здесь -->\n<p>HTML работает.</p>" },
+            { id: 'css', name: 'CSS 3', ext: 'style.css', icon: 'fa-brands fa-css3-alt', color: '#264de4', type: 'web', code: "body {\n  background: #f9f9f9;\n  color: #333;\n}" },
+            { id: 'js', name: 'JavaScript', ext: 'script.js', icon: 'fa-brands fa-js', color: '#f7df1e', type: 'console', code: "console.log('System Active');\nvar x = 10;" },
+            { id: 'ts', name: 'TypeScript', ext: 'main.ts', icon: 'fa-solid fa-code', color: '#007acc', type: 'console', code: "let msg: string = 'Hello TS';" },
+            { id: 'php', name: 'PHP', ext: 'index.php', icon: 'fa-brands fa-php', color: '#777bb4', type: 'console', code: "<?php\n echo 'Hello PHP';\n?>" },
             
             // General
-            { id: 'python', name: 'Python', ext: 'main.py', icon: 'fa-brands fa-python', color: '#3776ab', type: 'console', code: "print('Hello Python')" },
-            { id: 'java', name: 'Java', ext: 'Main.java', icon: 'fa-brands fa-java', color: '#b07219', type: 'console', code: "public class Main {\n public static void main(String[] a) {\n  System.out.println(\"Hello Java\");\n }\n}" },
-            { id: 'c', name: 'C', ext: 'main.c', icon: 'fa-solid fa-copyright', color: '#555', type: 'console', code: "#include <stdio.h>\nint main() { printf(\"Hello C\\n\"); return 0; }" },
-            { id: 'cpp', name: 'C++', ext: 'main.cpp', icon: 'fa-solid fa-c', color: '#00599c', type: 'console', code: "#include <iostream>\nint main() { std::cout << \"Hello C++\"; return 0; }" },
-            { id: 'csharp', name: 'C#', ext: 'Program.cs', icon: 'fa-solid fa-code', color: '#178600', type: 'console', code: "Console.WriteLine(\"Hello C#\");" },
+            { id: 'python', name: 'Python', ext: 'main.py', icon: 'fa-brands fa-python', color: '#3776ab', type: 'console', code: "print('Hello Python')\n# Комментарий" },
+            { id: 'java', name: 'Java', ext: 'Main.java', icon: 'fa-brands fa-java', color: '#b07219', type: 'console', code: "public class Main {\n public static void main(String[] a) {\n  System.out.println(\"Java OK\");\n }\n}" },
+            { id: 'cpp', name: 'C++', ext: 'main.cpp', icon: 'fa-solid fa-c', color: '#00599c', type: 'console', code: "#include <iostream>\nint main() {\n std::cout << \"C++ OK\";\n return 0;\n}" },
+            { id: 'csharp', name: 'C#', ext: 'Program.cs', icon: 'fa-solid fa-code', color: '#178600', type: 'console', code: "Console.WriteLine(\"C# OK\");" },
+            { id: 'go', name: 'Go', ext: 'main.go', icon: 'fa-brands fa-golang', color: '#00add8', type: 'console', code: "package main\nimport \"fmt\"\nfunc main() {\n fmt.Println(\"Go OK\")\n}" },
             
-            // Modern & Scripts
-            { id: 'go', name: 'Go Lang', ext: 'main.go', icon: 'fa-brands fa-golang', color: '#00add8', type: 'console', code: "package main\nimport \"fmt\"\nfunc main() { fmt.Println(\"Hello Go\") }" },
-            { id: 'rust', name: 'Rust', ext: 'main.rs', icon: 'fa-solid fa-gear', color: '#dea584', type: 'console', code: "fn main() {\n println!(\"Hello Rust\");\n}" },
-            { id: 'swift', name: 'Swift', ext: 'main.swift', icon: 'fa-brands fa-swift', color: '#f05138', type: 'console', code: "print(\"Hello Swift\")" },
-            { id: 'kotlin', name: 'Kotlin', ext: 'main.kt', icon: 'fa-solid fa-robot', color: '#F18E33', type: 'console', code: "fun main() {\n println(\"Hello Kotlin\")\n}" },
-            { id: 'ruby', name: 'Ruby', ext: 'main.rb', icon: 'fa-regular fa-gem', color: '#cc342d', type: 'console', code: "puts 'Hello Ruby'" },
-            { id: 'lua', name: 'Lua', ext: 'script.lua', icon: 'fa-solid fa-moon', color: '#000080', type: 'console', code: "print('Hello Lua')" },
-            { id: 'perl', name: 'Perl', ext: 'script.pl', icon: 'fa-solid fa-code-branch', color: '#0298c3', type: 'console', code: "print \"Hello Perl\\n\";" },
-            { id: 'r', name: 'R Lang', ext: 'script.r', icon: 'fa-solid fa-r', color: '#276dc3', type: 'console', code: "print(\"Hello R Data\")" },
-            
-            // Shell / Config / Data
-            { id: 'sql', name: 'SQL', ext: 'query.sql', icon: 'fa-solid fa-database', color: '#f29111', type: 'console', code: "SELECT * FROM users;" },
-            { id: 'bash', name: 'Bash', ext: 'script.sh', icon: 'fa-solid fa-terminal', color: '#4eaa25', type: 'console', code: "echo \"Hello Bash\"" },
-            { id: 'powershell', name: 'PowerShell', ext: 'script.ps1', icon: 'fa-solid fa-terminal', color: '#012456', type: 'console', code: "Write-Host \"Hello PowerShell\"" },
-            { id: 'batch', name: 'Batch', ext: 'script.bat', icon: 'fa-brands fa-windows', color: '#ccc', type: 'console', code: "@echo off\necho Hello Batch" },
-            { id: 'json', name: 'JSON', ext: 'data.json', icon: 'fa-solid fa-brackets-curly', color: '#fce600', type: 'text', code: "{ \"status\": \"ok\" }" },
-            { id: 'xml', name: 'XML', ext: 'data.xml', icon: 'fa-solid fa-code', color: '#orange', type: 'text', code: "<root>Hello</root>" },
-            { id: 'yaml', name: 'YAML', ext: 'config.yaml', icon: 'fa-solid fa-bars', color: '#cb171e', type: 'text', code: "title: Hello YAML" },
-            { id: 'md', name: 'Markdown', ext: 'readme.md', icon: 'fa-brands fa-markdown', color: '#000', type: 'web', code: "# Hello Markdown\n**Bold text** and *Italic*." },
-            
-            // Advanced / Others
-            { id: 'asm', name: 'Assembly', ext: 'main.asm', icon: 'fa-solid fa-microchip', color: '#666', type: 'console', code: "section .text\n global _start\n_start:\n ; Code here" },
-            { id: 'dart', name: 'Dart', ext: 'main.dart', icon: 'fa-solid fa-location-arrow', color: '#00b4ab', type: 'console', code: "void main() {\n print('Hello Dart');\n}" },
-            { id: 'scala', name: 'Scala', ext: 'main.scala', icon: 'fa-solid fa-s', color: '#dc322f', type: 'console', code: "object Main extends App {\n println(\"Hello Scala\")\n}" },
-            { id: 'haskell', name: 'Haskell', ext: 'main.hs', icon: 'fa-solid fa-h-square', color: '#5e5086', type: 'console', code: "main = putStrLn \"Hello Haskell\"" },
-            { id: 'exe', name: '.EXE Builder', ext: 'app.exe', icon: 'fa-brands fa-windows', color: '#00a4ef', type: 'exe', code: "[EXE BUILDER]\n// Код будет упакован в .exe файл." }
+            // New 5 Languages + Others
+            { id: 'sol', name: 'Solidity', ext: 'contract.sol', icon: 'fa-brands fa-ethereum', color: '#333', type: 'console', code: "pragma solidity ^0.8.0;\ncontract Test {\n string public msg = \"Hello\";\n}" },
+            { id: 'zig', name: 'Zig', ext: 'main.zig', icon: 'fa-solid fa-z', color: '#ec915c', type: 'console', code: "const std = @import(\"std\");\npub fn main() !void {\n std.debug.print(\"Hello Zig\", .{});\n}" },
+            { id: 'v', name: 'V Lang', ext: 'main.v', icon: 'fa-solid fa-v', color: '#5d87bf', type: 'console', code: "fn main() {\n println('Hello V')\n}" },
+            { id: 'groovy', name: 'Groovy', ext: 'script.groovy', icon: 'fa-solid fa-star', color: '#4298b8', type: 'console', code: "println 'Hello Groovy'" },
+            { id: 'racket', name: 'Racket', ext: 'main.rkt', icon: 'fa-solid fa-rocket', color: '#900', type: 'console', code: "#lang racket\n(print \"Hello Racket\")" },
+
+            // More
+            { id: 'rust', name: 'Rust', ext: 'main.rs', icon: 'fa-solid fa-gear', color: '#dea584', type: 'console', code: "fn main() {\n println!(\"Rust OK\");\n}" },
+            { id: 'swift', name: 'Swift', ext: 'main.swift', icon: 'fa-brands fa-swift', color: '#f05138', type: 'console', code: "print(\"Swift OK\")" },
+            { id: 'lua', name: 'Lua', ext: 'script.lua', icon: 'fa-solid fa-moon', color: '#000080', type: 'console', code: "print('Lua OK')" },
+            { id: 'ruby', name: 'Ruby', ext: 'main.rb', icon: 'fa-regular fa-gem', color: '#cc342d', type: 'console', code: "puts 'Ruby OK'" },
+            { id: 'perl', name: 'Perl', ext: 'script.pl', icon: 'fa-solid fa-code-branch', color: '#0298c3', type: 'console', code: "print \"Perl OK\\n\";" },
+            { id: 'sql', name: 'SQL', ext: 'query.sql', icon: 'fa-solid fa-database', color: '#f29111', type: 'console', code: "SELECT * FROM table;" },
+            { id: 'json', name: 'JSON', ext: 'data.json', icon: 'fa-solid fa-brackets-curly', color: '#fce600', type: 'web', code: "{\n \"status\": true\n}" },
+            { id: 'xml', name: 'XML', ext: 'data.xml', icon: 'fa-solid fa-code', color: '#orange', type: 'web', code: "<root>Data</root>" },
+            { id: 'yaml', name: 'YAML', ext: 'conf.yaml', icon: 'fa-solid fa-bars', color: '#cb171e', type: 'web', code: "ver: 1.0" },
+            { id: 'md', name: 'Markdown', ext: 'readme.md', icon: 'fa-brands fa-markdown', color: '#000', type: 'web', code: "# Title\n**Bold** text." },
+            { id: 'bash', name: 'Bash', ext: 'script.sh', icon: 'fa-solid fa-terminal', color: '#4eaa25', type: 'console', code: "echo \"Bash OK\"" },
+            { id: 'ps', name: 'PowerShell', ext: 's.ps1', icon: 'fa-brands fa-windows', color: '#012456', type: 'console', code: "Write-Host \"PS OK\"" },
+            { id: 'julia', name: 'Julia', ext: 's.jl', icon: 'fa-solid fa-circle-nodes', color: '#9558b2', type: 'console', code: "println(\"Julia OK\")" },
+            { id: 'kotlin', name: 'Kotlin', ext: 'main.kt', icon: 'fa-solid fa-robot', color: '#F18E33', type: 'console', code: "fun main() { println(\"Kotlin\") }" },
+            { id: 'scala', name: 'Scala', ext: 'main.scala', icon: 'fa-solid fa-s', color: '#dc322f', type: 'console', code: "println(\"Scala\")" },
+            { id: 'dart', name: 'Dart', ext: 'main.dart', icon: 'fa-solid fa-location-arrow', color: '#00b4ab', type: 'console', code: "print('Dart')" },
+            { id: 'haskell', name: 'Haskell', ext: 'main.hs', icon: 'fa-solid fa-h-square', color: '#5e5086', type: 'console', code: "main = putStrLn \"Haskell\"" },
+            { id: 'lisp', name: 'Lisp', ext: 'main.lisp', icon: 'fa-solid fa-code', color: '#333', type: 'console', code: "(print \"Lisp\")" },
+            { id: 'fortran', name: 'Fortran', ext: 'main.f90', icon: 'fa-solid fa-f', color: '#734f96', type: 'console', code: "program h\n print *, 'Fortran'\nend" },
+            { id: 'cobol', name: 'COBOL', ext: 'main.cbl', icon: 'fa-solid fa-cogs', color: '#005', type: 'console', code: "DISPLAY 'COBOL'." },
+            { id: 'ada', name: 'Ada', ext: 'main.adb', icon: 'fa-solid fa-plane', color: '#00f', type: 'console', code: "Put_Line(\"Ada\");" },
+            { id: 'pascal', name: 'Pascal', ext: 'main.pas', icon: 'fa-solid fa-file-code', color: '#aaa', type: 'console', code: "begin\n writeln('Pascal');\nend." },
+            { id: 'nim', name: 'Nim', ext: 'main.nim', icon: 'fa-solid fa-crown', color: '#ffc200', type: 'console', code: "echo \"Nim\"" },
+            { id: 'crystal', name: 'Crystal', ext: 'main.cr', icon: 'fa-regular fa-gem', color: '#000', type: 'console', code: "puts \"Crystal\"" },
+            { id: 'elixir', name: 'Elixir', ext: 'main.ex', icon: 'fa-solid fa-droplet', color: '#4e2a8e', type: 'console', code: "IO.puts \"Elixir\"" },
+            { id: 'asm', name: 'Assembly', ext: 'main.asm', icon: 'fa-solid fa-microchip', color: '#555', type: 'console', code: "global _start" },
+            { id: 'exe', name: '.EXE Builder', ext: 'app.exe', icon: 'fa-brands fa-windows', color: '#00a4ef', type: 'exe', code: "[EXE Mode]\n// Save as executable" }
         ];
 
-        // --- ПЕРЕМЕННЫЕ ---
         let currentLang = languages[0];
         let pyodide = null;
         let pendingFile = null;
         let isDarkMode = false;
 
-        // --- ИНИЦИАЛИЗАЦИЯ UI ---
+        // --- INIT ---
         function init() {
             const ul = document.getElementById('lang-list-ul');
             languages.forEach(lang => {
                 const li = document.createElement('li');
                 li.className = 'lang-item';
                 if(lang.id === 'html') li.classList.add('active');
-                li.onclick = () => selectLang(lang, li);
+                li.onclick = () => setLang(lang, li);
                 li.innerHTML = `<i class="lang-icon ${lang.icon}" style="color:${lang.color}"></i> ${lang.name}`;
                 ul.appendChild(li);
             });
+            updateHighlight();
         }
 
-        // --- ТЕМА (DARK/LIGHT) ---
+        // --- UI LOGIC ---
+        function setLang(lang, el) {
+            currentLang = lang;
+            document.querySelectorAll('.lang-item').forEach(i => i.classList.remove('active'));
+            if(el) el.classList.add('active');
+
+            document.getElementById('current-file').innerText = lang.ext;
+            document.getElementById('current-icon').className = lang.icon;
+            document.getElementById('current-icon').style.color = lang.color;
+            document.getElementById('editor').value = lang.code;
+            
+            updateHighlight();
+            runCode(); 
+        }
+
+        function toggleSidebar() {
+            const sb = document.getElementById('sidebar');
+            sb.classList.toggle('closed');
+            document.getElementById('toggle-sidebar').innerHTML = sb.classList.contains('closed') ? '<i class="fa-solid fa-chevron-right"></i>' : '<i class="fa-solid fa-chevron-left"></i>';
+        }
+
         function toggleTheme() {
             isDarkMode = !isDarkMode;
-            const body = document.body;
-            const icon = document.getElementById('theme-icon');
+            document.body.classList.toggle('dark-mode');
+            document.getElementById('theme-icon').className = isDarkMode ? "fa-solid fa-sun" : "fa-solid fa-moon";
+        }
 
-            if (isDarkMode) {
-                body.classList.add('dark-mode');
-                icon.className = "fa-solid fa-sun";
-                icon.style.color = "#ffa500";
-            } else {
-                body.classList.remove('dark-mode');
-                icon.className = "fa-solid fa-moon";
-                icon.style.color = "";
+        function toggleView() {
+            const p = document.getElementById('preview-pane');
+            p.style.display = p.style.display === 'none' ? 'flex' : 'none';
+        }
+
+        function toggleErrorPanel() {
+            const p = document.getElementById('error-panel');
+            p.style.display = p.style.display === 'flex' ? 'none' : 'flex';
+            if(p.style.display === 'flex') analyzeCode(); // Auto check on open
+        }
+
+        // --- SYNTAX HIGHLIGHTER (Simulated "Squares") ---
+        function updateHighlight() {
+            const text = document.getElementById('editor').value;
+            const overlay = document.getElementById('editor-overlay');
+            
+            // Basic Tokenizer regex
+            // Strings (Green), Numbers (Orange), Keywords (Blue), Comments (Green/Grey)
+            let html = text
+                .replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;") // Escape HTML
+                // Strings "..."
+                .replace(/(".*?")/g, '<span class="hl-string">$1</span>') 
+                // Comments // ...
+                .replace(/(\/\/.*)/g, '<span class="hl-comment">$1</span>')
+                // Keywords (Function, var, etc)
+                .replace(/\b(var|let|const|function|return|if|else|for|while|class|public|static|void|int|import|from|print|echo)\b/g, '<span class="hl-keyword">$1</span>')
+                // Numbers
+                .replace(/\b(\d+)\b/g, '<span class="hl-number">$1</span>');
+
+            // Fix newline visual glitch
+            if(html[html.length-1] === "\n") html += " "; 
+
+            overlay.innerHTML = html;
+        }
+
+        function syncScroll() {
+            const textarea = document.getElementById('editor');
+            const overlay = document.getElementById('editor-overlay');
+            overlay.scrollTop = textarea.scrollTop;
+            overlay.scrollLeft = textarea.scrollLeft;
+        }
+
+        // --- ERROR CHECKER & RUN ---
+        function analyzeCode() {
+            const code = document.getElementById('editor').value;
+            const log = document.getElementById('error-logs');
+            log.innerHTML = "";
+            
+            let errors = 0;
+            let warns = 0;
+
+            const lines = code.split('\n');
+
+            // Simple heuristics for demo
+            lines.forEach((line, idx) => {
+                const l = line.trim();
+                if (l.length === 0) return;
+
+                // Check missing semicolon (common in C++, Java, PHP, C#)
+                const semiColonLangs = ['cpp', 'java', 'php', 'csharp', 'rust', 'c'];
+                if (semiColonLangs.includes(currentLang.id)) {
+                    if (!l.endsWith(';') && !l.endsWith('{') && !l.endsWith('}') && !l.startsWith('//') && !l.startsWith('#')) {
+                        log.innerHTML += `<div class="log-item"><i class="fa-solid fa-square sq-warn"></i> <span>Line ${idx+1}: Возможно пропущена ';'</span></div>`;
+                        warns++;
+                    }
+                }
+            });
+
+            // Bracket Check
+            const open = (code.match(/\{/g) || []).length;
+            const close = (code.match(/\}/g) || []).length;
+            if (open !== close) {
+                log.innerHTML += `<div class="log-item"><i class="fa-solid fa-square sq-error"></i> <span>Ошибка скобок: Открыто ${open}, Закрыто ${close}</span></div>`;
+                errors++;
+            }
+
+            if (errors === 0 && warns === 0) {
+                log.innerHTML += `<div class="log-item"><i class="fa-solid fa-square sq-success"></i> <span>Синтаксический анализ: Ошибок не найдено.</span></div>`;
             }
         }
 
-        // --- ВЫБОР ЯЗЫКА ---
-        function selectLang(lang, element) {
-            currentLang = lang;
-            
-            // UI active class
-            document.querySelectorAll('.lang-item').forEach(el => el.classList.remove('active'));
-            element.classList.add('active');
-
-            // Update Toolbar
-            document.getElementById('current-filename').innerText = lang.ext;
-            const icon = document.getElementById('current-icon');
-            icon.className = lang.icon;
-            icon.style.color = lang.color;
-
-            // Set Code
-            document.getElementById('editor').value = lang.code;
-
-            runCode();
-        }
-
-        // --- SIDEBAR TOGGLE ---
-        function toggleSidebar() {
-            const sb = document.getElementById('sidebar');
-            const btn = document.getElementById('toggle-sidebar');
-            sb.classList.toggle('closed');
-            btn.innerHTML = sb.classList.contains('closed') ? 
-                '<i class="fa-solid fa-chevron-right"></i>' : 
-                '<i class="fa-solid fa-chevron-left"></i>';
-        }
-
-        // --- PREVIEW TOGGLE ---
-        function toggleView() {
-            const pane = document.getElementById('preview-pane');
-            pane.style.display = (pane.style.display === 'none') ? 'flex' : 'none';
-        }
-
-        // --- ЗАПУСК (RUN) ---
         async function runCode() {
             const code = document.getElementById('editor').value;
             const frame = document.getElementById('web-frame');
-            const consoleDiv = document.getElementById('console');
-            const lang = currentLang;
-
-            // Сброс
-            consoleDiv.innerText = "";
+            const con = document.getElementById('console');
             
-            if (lang.type === 'web') {
-                frame.style.display = 'block';
-                consoleDiv.style.display = 'none';
+            // Auto-analyze on run
+            analyzeCode();
+
+            con.innerText = "";
+
+            if (currentLang.type === 'web') {
+                frame.style.display = 'block'; con.style.display = 'none';
                 const doc = frame.contentDocument || frame.contentWindow.document;
                 doc.open();
-                
-                // Специальная обработка Markdown
-                if (lang.id === 'md') {
-                    // Очень простой парсер для примера
-                    let html = code
-                        .replace(/^# (.*$)/gim, '<h1>$1</h1>')
-                        .replace(/^## (.*$)/gim, '<h2>$1</h2>')
-                        .replace(/\*\*(.*)\*\*/gim, '<b>$1</b>')
-                        .replace(/\*(.*)\*/gim, '<i>$1</i>')
-                        .replace(/\n/gim, '<br>');
-                    doc.write(`<style>body{font-family:sans-serif; padding:20px;}</style>` + html);
-                } else {
-                    // HTML/CSS
-                    if(lang.id === 'css') doc.write(`<style>${code}</style><h1>CSS Test</h1><p>Проверка стилей</p>`);
-                    else doc.write(code);
-                }
+                if(currentLang.id==='css') doc.write(`<style>${code}</style><h1>Test CSS</h1>`);
+                else if(currentLang.id==='md') doc.write(`<pre>${code}</pre>`); // Simple view
+                else doc.write(code);
                 doc.close();
-            } 
-            else {
-                // CONSOLE MODE
-                frame.style.display = 'none';
-                consoleDiv.style.display = 'block';
-                
-                consoleDiv.innerText = `[System] Executing ${lang.name}...\n----------------------------\n`;
+            } else {
+                frame.style.display = 'none'; con.style.display = 'block';
+                con.innerText = `> Executing ${currentLang.name}...\n\n`;
 
-                if (lang.id === 'js' || lang.id === 'ts') {
-                    // JS Execution
-                    const oldLog = console.log;
-                    console.log = (...args) => { consoleDiv.innerText += args.join(' ') + "\n"; oldLog(...args); };
-                    try { eval(code); } catch(e) { consoleDiv.innerText += "Error: " + e.message; }
+                if(currentLang.id === 'js') {
+                    const old = console.log;
+                    console.log = (...a) => { con.innerText += a.join(' ') + "\n"; old(...a); };
+                    try { eval(code); } catch(e) { con.innerText += "Error: " + e.message; }
                 } 
-                else if (lang.id === 'python') {
-                    // Python Pyodide
-                    if (!pyodide) {
-                        consoleDiv.innerText += "Loading Python Engine (Wait...)\n";
-                        pyodide = await loadPyodide();
-                    }
+                else if(currentLang.id === 'python') {
+                    if(!pyodide) { con.innerText += "Loading Python...\n"; pyodide = await loadPyodide(); }
                     try {
                         pyodide.runPython(`import sys\nfrom js import document\nclass W:\n def write(self,s): document.getElementById('console').innerText += s\nsys.stdout = W()`);
                         await pyodide.runPythonAsync(code);
-                    } catch(e) { consoleDiv.innerText += e; }
-                }
-                else if (lang.type === 'exe') {
-                    consoleDiv.innerText += "Compiling binary...\nLinking libraries...\nSuccess! File ready to download.";
-                }
-                else if (lang.type === 'text') {
-                    consoleDiv.innerText += "Syntax validated. File is formatted correctly.";
+                    } catch(e) { con.innerText += e; }
                 }
                 else {
-                    // СИМУЛЯЦИЯ для остальных языков (C++, Rust, Go и т.д.)
-                    // Мы ищем ключевые слова вывода (print, echo, cout) и выводим текст
+                    // Simulation output
                     const lines = code.split('\n');
-                    let outputFound = false;
-                    const printKeywords = ['print', 'echo', 'cout', 'Write-Host', 'puts', 'fmt.Println'];
-                    
-                    lines.forEach(line => {
-                        if (printKeywords.some(k => line.includes(k))) {
-                            // Пытаемся найти текст в кавычках "..." или '...'
-                            const match = line.match(/["']([^"']+)["']/);
-                            if(match) {
-                                consoleDiv.innerText += match[1] + "\n";
-                                outputFound = true;
-                            }
+                    let found = false;
+                    const keys = ['print', 'echo', 'puts', 'cout', 'display'];
+                    lines.forEach(l => {
+                        if(keys.some(k => l.toLowerCase().includes(k))) {
+                            const m = l.match(/["']([^"']+)["']/);
+                            if(m) { con.innerText += m[1] + "\n"; found = true; }
                         }
                     });
-
-                    if (!outputFound) {
-                        consoleDiv.innerText += "(Program exited with code 0)";
-                    } else {
-                        consoleDiv.innerText += "\n[Done]";
-                    }
+                    if(!found) con.innerText += "(Simulated execution successful)";
                 }
             }
         }
 
-        // --- СКАЧИВАНИЕ ---
+        // --- UTILS ---
         function downloadFile() {
-            const code = document.getElementById('editor').value;
-            let mime = "text/plain";
-            let fname = currentLang.ext;
-
-            if (currentLang.id === 'html') mime = "text/html";
-            if (currentLang.id === 'exe') mime = "application/octet-stream";
-
-            const blob = new Blob([code], {type: mime});
+            const blob = new Blob([document.getElementById('editor').value], {type: 'text/plain'});
             const a = document.createElement('a');
             a.href = URL.createObjectURL(blob);
-            a.download = fname;
+            a.download = currentLang.ext;
             a.click();
         }
 
-        // --- IMPORTS & DRAG DROP ---
-        function importFile(input) { if(input.files[0]) readFile(input.files[0]); }
-        
-        function readFile(file) {
-            const r = new FileReader();
-            r.onload = e => {
-                document.getElementById('editor').value = e.target.result;
-                runCode();
-            };
-            r.readAsText(file);
+        function importFile(inp) {
+            if(inp.files[0]) {
+                const r = new FileReader();
+                r.onload = e => { document.getElementById('editor').value = e.target.result; updateHighlight(); runCode(); };
+                r.readAsText(inp.files[0]);
+            }
         }
 
+        // Drag Drop
         ['dragenter','dragover','dragleave','drop'].forEach(e => document.body.addEventListener(e, ev => {ev.preventDefault(); ev.stopPropagation()}));
-        
         document.body.addEventListener('drop', e => {
-            const f = e.dataTransfer.files[0];
-            if(f) {
-                pendingFile = f;
-                document.getElementById('modal-text').innerHTML = `<b>${f.name}</b> (${(f.size/1024).toFixed(1)} KB)`;
+            pendingFile = e.dataTransfer.files[0];
+            if(pendingFile) {
+                document.getElementById('modal-text').innerHTML = `<b>${pendingFile.name}</b>`;
                 document.getElementById('modal').style.display = 'flex';
             }
         });
-
         function closeModal() {
             document.getElementById('modal').style.display = 'none';
-            if(pendingFile) readFile(pendingFile);
+            if(pendingFile) {
+                const r = new FileReader();
+                r.onload = e => { document.getElementById('editor').value = e.target.result; updateHighlight(); };
+                r.readAsText(pendingFile);
+            }
         }
 
-        // Start
         init();
-        
     </script>
 </body>
 </html>
